@@ -1,0 +1,64 @@
+{
+  "$schema": "https://raw.githubusercontent.com/pewplay/pewplay/main/schema/game.schema.json",
+  "title": "Arena Survivor",
+  "description": "Survive endless monster hordes in a dark forest. Your hero shoots automatically: you move, collect gems and choose new powers. Free in your browser.",
+  "about": "Arena Survivor is a fast action game where you only need to worry about one thing: where to move. Your hooded hero stands in a dark forest clearing while slimes, bats and horned brutes pour in from every direction. The hero fires glowing bolts at the nearest monster all by themselves; your job is to keep moving, dodge the crowd and never get cornered.\n\nEvery defeated monster drops a gem. Collect enough gems and you level up: the game pauses and you choose one of three powers. Sharper bolts, faster shooting, extra bolts per shot, bolts that pierce through enemies, guardian orbs that circle you, a stronger magnet for gems, lighter boots, or a full heal with an extra heart. Combine them into a build that can handle the ever-growing horde.\n\nThe monsters get tougher and more numerous every minute, and bats swoop in erratically while brutes soak up damage. You start with five hearts; when they are gone, the run is over. How long can you survive?",
+  "howToPlay": "Move with WASD or the arrow keys, or drag anywhere on a touch screen to steer. Your hero fires automatically at the nearest monster. Pick up gems to fill the level bar, then choose one of three powers. Avoid touching monsters: each touch costs a heart.",
+  "controls": [
+    {
+      "input": "WASD / Arrow keys",
+      "action": "Move"
+    },
+    {
+      "input": "Drag / touch stick",
+      "action": "Move on touch screens"
+    },
+    {
+      "input": "Click / 1 – 3",
+      "action": "Choose a power"
+    },
+    {
+      "input": "Esc / P",
+      "action": "Pause"
+    }
+  ],
+  "tips": [
+    "Move in wide circles so the horde follows you in a line.",
+    "Split shot and piercing bolts together clear crowds fast.",
+    "Grab the magnet early: gems left behind are wasted levels.",
+    "Brutes are slow but hit hard: never let them corner you."
+  ],
+  "faq": [
+    {
+      "question": "Is Arena Survivor free to play?",
+      "answer": "Yes. Arena Survivor is free and runs in your browser with no download or account."
+    },
+    {
+      "question": "Do I need to aim?",
+      "answer": "No. Your hero always shoots at the nearest monster. You only control movement and powers."
+    },
+    {
+      "question": "Does the game ever end?",
+      "answer": "Only when you lose all your hearts. The waves keep growing, so every run eventually ends."
+    }
+  ],
+  "category": "Action",
+  "tags": [
+    "arena survivor",
+    "horde",
+    "roguelite",
+    "action",
+    "auto shooter"
+  ],
+  "author": "PewPlay",
+  "playMode": "SinglePlayer",
+  "orientation": "any",
+  "cover": "cover.jpg",
+  "screenshots": [
+    "screenshots/1.jpg",
+    "screenshots/2.jpg",
+    "screenshots/3.jpg"
+  ],
+  "added": "2026-12-01",
+  "draft": false
+}
