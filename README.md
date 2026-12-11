@@ -2,7 +2,7 @@
 
 ▶ **[Play Arena Survivor on PewPlay](https://www.pewplay.com/arena-survivor/)** — free, in your browser, no download.
 
-Survive endless monster hordes in a dark forest. Your hero shoots automatically: you move, collect gems and choose new powers. Free in your browser.
+Survive endless monster hordes in a moonlit stone arena. Your little mage shoots automatically: you move, collect gems and pick new powers. Free in your browser.
 
 ## How to play
 
@@ -26,4 +26,4 @@ You can reuse it, also commercially, as long as you credit PewPlay: see [CREDITS
 
 ## Notes
 
-Survive endless monster hordes in a dark forest. Your hero shoots automatically: you move, collect gems and choose new powers. Free in your browser.
+Survive endless monster hordes in a moonlit stone arena. Your little mage shoots automatically: you move, collect gems and pick new powers. Free in your browser.

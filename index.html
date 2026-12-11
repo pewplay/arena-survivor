@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Arena Survivor</title>
   <link rel="stylesheet" href="style.css">
-  <style>:root { --bg: #10140e; --accent: #ffcf4a; }</style>
+  <style>:root { --bg: #0a0a0f; --accent: #7c5cfc; }</style>
 </head>
 <body>
   <main id="game-container">
@@ -28,9 +28,8 @@
   </main>
 
   <!-- Percorsi SEMPRE relativi: il gioco viene pubblicato in /<nome-repo>/play/ -->
-  <script>window.PP_INFO = {"howToPlay": "Move with WASD or the arrow keys, or drag anywhere on a touch screen to steer. Your hero fires automatically at the nearest monster. Pick up gems to fill the level bar, then choose one of three powers. Avoid touching monsters: each touch costs a heart.", "controls": [{"input": "WASD / Arrow keys", "action": "Move"}, {"input": "Drag / touch stick", "action": "Move on touch screens"}, {"input": "Click / 1 – 3", "action": "Choose a power"}, {"input": "Esc / P", "action": "Pause"}], "tips": ["Move in wide circles so the horde follows you in a line.", "Split shot and piercing bolts together clear crowds fast.", "Grab the magnet early: gems left behind are wasted levels.", "Brutes are slow but hit hard: never let them corner you."]};</script>
+  <script>window.PP_INFO = {"howToPlay": "Move with WASD or the arrow keys, drag with the mouse, or drag anywhere on a touch screen to steer with the on-screen stick. Your mage fires automatically at the nearest monster. Pick up gems to fill the level bar, then choose one of three powers by tapping a card, pressing 1–3, or using the arrow keys and Enter. Avoid touching monsters: each touch costs a heart.", "controls": [{"input": "WASD / Arrow keys", "action": "Move"}, {"input": "Drag (mouse or touch)", "action": "Move with the stick"}, {"input": "1 – 3 / Click / Tap", "action": "Choose a power"}, {"input": "Arrows + Enter or Space", "action": "Pick the highlighted power"}, {"input": "Esc / P", "action": "Pause"}], "tips": ["Move in wide circles so the horde follows you in a line.", "Split shot and piercing bolts together clear crowds fast.", "Grab the gem magnet early: gems left behind are wasted levels.", "Brutes are slow but hit hard and drop big pink gems: never let them corner you.", "After a hit you blink for a second: use it to slip through a gap."]};</script>
   <script src="kit.js"></script>
-  <script src="art.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
