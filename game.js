@@ -194,6 +194,30 @@
 
   // ── DISEGNO ─────────────────────────────────────
   function layout() { const W = PP.W, H = PP.H, s = Math.max(0.8, Math.min(W, H) / 470); geo = { W, H, s }; }
+  // margini dal bordo dello schermo: la barra in alto (cuori, tempo; pausa/audio a destra) sta a 24 px dai lati
+  // e 16 px dall'alto, lontana dagli angoli arrotondati; la levetta resta a 24 px dai lati e 26 dal fondo e
+  // non nasce mai negli angoli né sotto la barra in alto. In più la zona sicura del telefono.
+  const HEAD_X = 24, HEAD_Y = 16, BTN_W = 96, BTN_H = 44, CTRL_SIDE = 24, CTRL_BOTTOM = 26, STICK_R = 46, KNOB_R = 20;
+  let SAFE = { t: 0, r: 0, b: 0, l: 0 }, safeKey = '';
+  function readSafe() {
+    const k = PP.W + 'x' + PP.H;
+    if (k === safeKey) return;
+    safeKey = k;
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.appendChild(d);
+    const cs = getComputedStyle(d);
+    SAFE = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+    d.remove();
+  }
+  const hudBottom = () => SAFE.t + HEAD_Y + BTN_H + 8 + 20 + 26;    // barra in alto + barra del livello + uccisioni
+  // centro della levetta: dentro i margini, mai negli angoli né sopra la barra in alto
+  function stickHome() { return { x: SAFE.l + CTRL_SIDE + STICK_R, y: PP.H - SAFE.b - CTRL_BOTTOM - STICK_R }; }
+  function clampStick(x, y) {
+    const lo = SAFE.l + CTRL_SIDE + STICK_R, hi = PP.W - SAFE.r - CTRL_SIDE - STICK_R;
+    const top = hudBottom() + 8 + STICK_R, bot = PP.H - SAFE.b - CTRL_BOTTOM - STICK_R;
+    return { x: lo > hi ? PP.W / 2 : clamp(x, lo, hi), y: top > bot ? bot : clamp(y, top, bot) };
+  }
   const sxw = x => geo.W / 2 + (x - cam.x) * geo.s, syw = y => geo.H / 2 + (y - cam.y) * geo.s;
   function creature(ctx, e) {
     const x = sxw(e.x), y = syw(e.y), r = e.r * geo.s, col = e.hit > 0 ? '#ffffff' : e.col;
@@ -275,20 +299,29 @@
     PP.drawFx();
     hud(ctx, W, H);
     if (touchUI && !choosing && PP.state === 'playing') {
-      const r = 46, bx = stick.on ? stick.ox : 74, by = stick.on ? stick.oy : H - 74;
+      const r = STICK_R, home = stickHome(), bx = stick.on ? stick.ox : home.x, by = stick.on ? stick.oy : home.y;
       ctx.strokeStyle = C.stick; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.stroke();
-      disc(ctx, bx + (stick.on ? clamp(stick.dx, -r, r) : 0), by + (stick.on ? clamp(stick.dy, -r, r) : 0), 20, C.knob);
+      // il pomello resta dentro il cerchio (così non esce dai margini)
+      const m = Math.hypot(stick.dx, stick.dy), lim = r - KNOB_R, f = stick.on && m > lim ? lim / m : 1;
+      disc(ctx, bx + (stick.on ? stick.dx * f : 0), by + (stick.on ? stick.dy * f : 0), KNOB_R, C.knob);
     }
   }
   function hud(ctx, W, H) {
-    // riga 1: cuori a sinistra, tempo al centro (a destra ci sono pausa e audio)
-    const sp = Math.min(24, (W / 2 - 60) / Math.max(1, hero.max));
+    readSafe();
+    // riga 1 (all'altezza di pausa/audio): cuori a sinistra, tempo al centro; accorciata se non ci sta
+    const hx = SAFE.l + HEAD_X, cy = SAFE.t + HEAD_Y + BTN_H / 2, btnL = W - SAFE.r - HEAD_X - BTN_W - 10;
+    let tt = cfg.mode === 'sprint' ? fmt(Math.max(0, SPRINT - time)) + ' left' : fmt(time);
+    const tsz = cfg.mode === 'sprint' ? 20 : 22;
+    ctx.font = `800 ${tsz}px ${PP.FONT}`;
+    if (W / 2 + ctx.measureText(tt).width / 2 > btnL) tt = fmt(cfg.mode === 'sprint' ? Math.max(0, SPRINT - time) : time);
+    const tw = ctx.measureText(tt).width;
+    const sp = Math.min(24, (W / 2 - tw / 2 - 10 - hx - 12) / Math.max(1, hero.max));
     const hs = Math.min(1, sp / 22);
-    for (let k = 0; k < hero.max; k++) heart(ctx, 24 + k * sp, 30, k < hero.hp, hs);
-    if (cfg.mode === 'sprint') PP.text(fmt(Math.max(0, SPRINT - time)) + ' left', W / 2, 30, 20, C.text, 'center', 800);
-    else PP.text(fmt(time), W / 2, 30, 22, C.text, 'center', 800);
+    for (let k = 0; k < hero.max; k++) heart(ctx, hx + 12 * hs + k * sp, cy, k < hero.hp, hs);
+    PP.text(tt, W / 2, cy, tsz, C.text, 'center', 800);
     // riga 2: barra del livello
-    const bw = Math.min(W - 32, 440), bx = W / 2 - bw / 2, by = 62;
+    const room = W - SAFE.l - SAFE.r - HEAD_X * 2;
+    const bw = Math.min(room, 440), bx = SAFE.l + HEAD_X + (room - bw) / 2, by = SAFE.t + HEAD_Y + BTN_H + 8;
     ctx.fillStyle = C.panel; ctx.beginPath(); ctx.roundRect(bx, by, bw, 20, 10); ctx.fill();
     ctx.strokeStyle = C.border; ctx.lineWidth = 1; ctx.stroke();
     PP.text(`Lv ${level}`, bx + 12, by + 10.5, 11, C.text, 'left', 800);
@@ -305,15 +338,19 @@
 
   // ── INPUT ───────────────────────────────────────
   let touchUI = false, auto = false;
-  const stick = { on: false, dx: 0, dy: 0, id: null, ox: 0, oy: 0 };
+  const stick = { on: false, dx: 0, dy: 0, id: null, ox: 0, oy: 0, rx: 0, ry: 0 };
   function pointerDown(p) {
     if (choosing) return;
     if (p.type === 'touch' || p.type === 'pen') touchUI = true;
-    stick.on = true; stick.id = p.id; stick.ox = p.x; stick.oy = p.y; stick.dx = 0; stick.dy = 0;
-    // tocco nella zona in basso a sinistra: lo stick resta fisso lì; altrove lo stick nasce sotto il dito
-    if (touchUI && p.x < PP.W * 0.4 && p.y > PP.H * 0.5) { stick.ox = 74; stick.oy = PP.H - 74; stick.dx = p.x - stick.ox; stick.dy = p.y - stick.oy; }
+    readSafe();
+    // lo stick nasce sotto il dito, ma spostato dentro i margini (mai negli angoli né sotto la barra in alto);
+    // tocco nella zona in basso a sinistra: lo stick resta fisso al suo posto
+    // (la direzione si misura dal punto in cui è sceso il dito, così un tocco vicino al bordo non muove l'eroe)
+    const home = touchUI && p.x < PP.W * 0.4 && p.y > PP.H * 0.5, o = home ? stickHome() : clampStick(p.x, p.y);
+    stick.on = true; stick.id = p.id; stick.ox = o.x; stick.oy = o.y;
+    stick.rx = home ? o.x : p.x; stick.ry = home ? o.y : p.y; stick.dx = p.x - stick.rx; stick.dy = p.y - stick.ry;
   }
-  function pointerMove(p) { if (stick.on && p.id === stick.id) { stick.dx = p.x - stick.ox; stick.dy = p.y - stick.oy; } }
+  function pointerMove(p) { if (stick.on && p.id === stick.id) { stick.dx = p.x - stick.rx; stick.dy = p.y - stick.ry; } }
   function pointerUp(p) { if (p.id === stick.id) releaseInput(); }
   function releaseInput() { stick.on = false; stick.dx = stick.dy = 0; stick.id = null; }
   // tasti 1–3 mentre il pannello della scelta è aperto
