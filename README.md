@@ -2,18 +2,20 @@
 
 ▶ **[Play Arena Survivor on PewPlay](https://www.pewplay.com/arena-survivor/)** — free, in your browser, no download.
 
-Survive endless monster hordes in a moonlit stone arena. Your little mage shoots automatically: you move, collect gems and pick new powers. Free in your browser.
+Survive endless monster hordes in a stone arena. Your little mage shoots automatically: you move, collect gems and pick new powers. Free in your browser.
 
 ## How to play
 
-Move with WASD or the arrow keys, or drag anywhere on a touch screen to steer. Your hero fires automatically at the nearest monster. Pick up gems to fill the level bar, then choose one of three powers. Avoid touching monsters: each touch costs a heart.
+Pick **Endless** (Easy, Normal or Hard) or the **5-minute run**. Move with WASD or the arrow keys, or drag anywhere on a touch screen to steer. Your mage fires automatically at the nearest monster. Pick up gems to fill the level bar, then choose one of three powers. Each monster that touches you costs a heart.
 
 | Input | Action |
 |---|---|
 | WASD / Arrow keys | Move |
 | Drag / touch stick | Move on touch screens |
-| Click / 1 – 3 | Choose a power |
+| Click / Tap / 1 – 3 | Choose a power |
 | Esc / P | Pause |
+
+The game follows the light or dark theme of PewPlay (or of your system when opened on its own).
 
 ## Run it locally
 
@@ -26,4 +28,4 @@ You can reuse it, also commercially, as long as you credit PewPlay: see [CREDITS
 
 ## Notes
 
-Survive endless monster hordes in a moonlit stone arena. Your little mage shoots automatically: you move, collect gems and pick new powers. Free in your browser.
+Survive endless monster hordes in a stone arena. Your little mage shoots automatically: you move, collect gems and pick new powers. Free in your browser.

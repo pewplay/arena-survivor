@@ -9,19 +9,39 @@
 (function () {
   'use strict';
   const { clamp, sfx, store, lerp, rand } = PP;
-  // Palette del campo: arena di pietra di notte, forme piene e semplici
-  const C = {
-    ground: '#18232a', tile: '#1f2d35', rock: '#2c3d46', tuft: '#2b5546', pebble: '#3a4d57',
-    slime: '#8fd65a', bat: '#b58cf0', brute: '#f0754f', horn: '#f6e7c8',
-    robe: '#f3e6cc', hood: '#ff8a3d', skin: '#f5cfae', staff: '#9a6a3a',
-    bolt: '#ffc94a', orb: '#5fd6ff', gem: '#5fd6ff', gemBig: '#ff7ac8', heart: '#ff5a6a', xp: '#5fd6ff',
+  // Palette del campo: arena di pietra, forme piene e semplici. Due versioni che seguono il tema
+  // del sito (chiaro di giorno, scuro di notte): cambiano sull'evento "pewplay-theme".
+  const THEMES = {
+    dark: {
+      ground: '#18232a', tile: '#1f2d35', rock: '#2c3d46', tuft: '#2b5546', pebble: '#3a4d57',
+      slime: '#8fd65a', bat: '#b58cf0', brute: '#f0754f', horn: '#f6e7c8',
+      robe: '#6f83e6', hood: '#ff8a3d', skin: '#f5cfae', staff: '#b07c48',
+      bolt: '#ffc94a', orb: '#5fd6ff', orbCore: '#e6f9ff', gem: '#5fd6ff', gemBig: '#ff7ac8', heart: '#ff5a6a', xp: '#5fd6ff',
+      shadow: 'rgba(0,0,0,.28)', text: '#f2f2f7', text2: '#a1a1b3', panel: '#14141d', track: '#1c1c27', border: '#252532',
+      heartOff: 'rgba(242,242,247,.18)', stick: 'rgba(242,242,247,.28)', knob: 'rgba(242,242,247,.38)', bar: 'rgba(0,0,0,.55)',
+    },
+    light: {
+      ground: '#e7e2d6', tile: '#d9d2c2', rock: '#cec6b3', tuft: '#93c19f', pebble: '#c3bba7',
+      slime: '#4fa52a', bat: '#8b62d9', brute: '#e2603a', horn: '#6b5440',
+      robe: '#5f74d6', hood: '#ff8a3d', skin: '#f5cfae', staff: '#9a6a3a',
+      bolt: '#e89a00', orb: '#1b9bd1', orbCore: '#dff4fc', gem: '#1b9bd1', gemBig: '#d9439a', heart: '#e2394c', xp: '#1b9bd1',
+      shadow: 'rgba(60,45,20,.16)', text: '#161622', text2: '#5f5f73', panel: '#ffffff', track: '#f3f2f7', border: '#e2e1e8',
+      heartOff: 'rgba(22,22,34,.16)', stick: 'rgba(22,22,34,.25)', knob: 'rgba(22,22,34,.3)', bar: 'rgba(22,22,34,.2)',
+    },
   };
+  const C = {};
+  function applyTheme() {
+    const t = (window.PewPlayTheme && window.PewPlayTheme.get()) || 'dark';
+    Object.assign(C, THEMES[t] || THEMES.dark);
+    if (enemies) for (const e of enemies) e.col = C[e.kind];
+  }
+  window.addEventListener('pewplay-theme', applyTheme);
   function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-  const inRect = (p, q) => p.x >= q.x && p.x <= q.x + q.w && p.y >= q.y && p.y <= q.y + q.h;
   function disc(ctx, x, y, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, Math.max(0.5, r), 0, Math.PI * 2); ctx.fill(); }
-  function shadow(ctx, x, y, rx, ry) { ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
+  function shadow(ctx, x, y, rx, ry) { ctx.fillStyle = C.shadow; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
 
   const GAME_ID = 'arena-survivor';
+  PP.id = GAME_ID;   // i salvataggi servono già prima di PP.run
   const UPS = [
     { id: 'dmg', name: 'Sharper bolts', desc: '+30% damage' },
     { id: 'rate', name: 'Quick hands', desc: 'Shoot 20% faster' },
@@ -35,28 +55,48 @@
 
   let hero, enemies, bolts, gems, time, kills, spawnT, level, xp, need, over, choosing, orbs, best, cam, props;
   let geo = {};
+  applyTheme();
+
+  // Modi: "endless" (con livello di difficoltà) e "sprint" (5 minuti, orda più rapida, livello Normal)
+  const LEVELS = ['Easy', 'Normal', 'Hard'];
+  const DIFF = [
+    { hearts: 6, hp: 0.8, sp: 0.9, spawn: 1.25 },
+    { hearts: 5, hp: 1, sp: 1, spawn: 1 },
+    { hearts: 4, hp: 1.25, sp: 1.08, spawn: 0.82 },
+  ];
+  const SPRINT = 300;
+  let cfg = { mode: 'endless', level: 1 };
+  let D = DIFF[1], ramp = 1;
+  // record per livello; il vecchio record unico diventa quello di Normal
+  if (store.get('best-1', null) === null && store.get('best', 0) > 0) store.set('best-1', store.get('best', 0));
+  const bestKey = () => cfg.mode === 'sprint' ? 'sprint-best' : 'best-' + cfg.level;
 
   function prep() {
-    hero = { x: 0, y: 0, hp: 5, max: 5, speed: 150, dmg: 10, rate: 0.55, cd: 0, multi: 1, pierce: 0, magnet: 60, inv: 0, face: 1, step: 0 };
+    D = cfg.mode === 'sprint' ? DIFF[1] : DIFF[cfg.level]; ramp = cfg.mode === 'sprint' ? 1.6 : 1;
+    hero = { x: 0, y: 0, hp: D.hearts, max: D.hearts, speed: 150, dmg: 10, rate: 0.55, cd: 0, multi: 1, pierce: 0, magnet: 60, inv: 0, face: 1, step: 0 };
     enemies = []; bolts = []; gems = []; orbs = 0; time = 0; kills = 0; spawnT = 0; level = 1; xp = 0; need = 5; over = false; choosing = null;
-    cam = { x: 0, y: 0 }; best = store.get('best', 0);
+    cam = { x: 0, y: 0 }; best = store.get(bestKey(), 0);
     const r = rng(4); props = Array.from({ length: 80 }, () => ({ x: (r() - 0.5) * 3000, y: (r() - 0.5) * 3000, k: Math.floor(r() * 3), s: 0.7 + r() * 0.6 }));
   }
-  function start() { prep(); store.set('played', store.get('played', 0) + 1); }
+  function start(opts) {
+    if (opts) { cfg = Object.assign({}, cfg, opts); store.set('level', cfg.level); }
+    prep(); store.set('played', store.get('played', 0) + 1);
+  }
 
   function spawn() {
-    const t = time / 60;
+    const t = time * ramp / 60;
     const kind = Math.random() < Math.min(0.35, t * 0.08) ? 'bat' : Math.random() < Math.min(0.25, t * 0.05) ? 'brute' : 'slime';
     const a = Math.random() * Math.PI * 2, d = Math.max(geo.W, geo.H) / geo.s * 0.62;
-    const hpMul = 1 + t * 0.35;
+    const hpMul = (1 + t * 0.35) * D.hp;
     const base = { slime: { hp: 18, sp: 52, r: 14, dmg: 1, col: C.slime }, bat: { hp: 10, sp: 95, r: 11, dmg: 1, col: C.bat }, brute: { hp: 70, sp: 38, r: 22, dmg: 2, col: C.brute } }[kind];
-    enemies.push({ kind, x: hero.x + Math.cos(a) * d, y: hero.y + Math.sin(a) * d, hp: base.hp * hpMul, max: base.hp * hpMul, sp: base.sp * (1 + t * 0.05), r: base.r, dmg: base.dmg, col: base.col, hit: 0, ph: Math.random() * 6 });
+    enemies.push({ kind, x: hero.x + Math.cos(a) * d, y: hero.y + Math.sin(a) * d, hp: base.hp * hpMul, max: base.hp * hpMul, sp: base.sp * (1 + t * 0.05) * D.sp, r: base.r, dmg: base.dmg, col: base.col, hit: 0, ph: Math.random() * 6 });
   }
 
   function update(dt) {
     if (!hero || over || choosing) return;
     dt = Math.min(dt, 1 / 30);
     time += dt;
+    if (cfg.mode === 'sprint' && time >= SPRINT && !auto) { time = SPRINT; return end(true); }
     // movimento
     let mx = 0, my = 0;
     if (PP.keys.ArrowLeft || PP.keys.KeyA) mx--; if (PP.keys.ArrowRight || PP.keys.KeyD) mx++;
@@ -69,7 +109,7 @@
     hero.inv = Math.max(0, hero.inv - dt);
     // ondate
     spawnT -= dt;
-    if (spawnT <= 0) { const n = 1 + Math.floor(time / 40); for (let k = 0; k < n; k++) spawn(); spawnT = Math.max(0.25, 1.3 - time / 120); }
+    if (spawnT <= 0) { const tt = time * ramp; const n = 1 + Math.floor(tt / 40); for (let k = 0; k < n; k++) spawn(); spawnT = Math.max(0.25, 1.3 - tt / 120) * D.spawn; }
     // tiro automatico verso il più vicino
     hero.cd -= dt;
     if (hero.cd <= 0 && enemies.length) {
@@ -118,21 +158,37 @@
   function levelUp() {
     xp -= need; level++; need = Math.round(need * 1.35 + 3);
     const pool = PP.shuffle(UPS.filter(u => !(u.id === 'orb' && orbs >= 4)));
-    choosing = pool.slice(0, 3); focusIdx = 0; releaseInput();
+    choosing = pool.slice(0, 3); releaseInput();
     sfx.tone(660, 0.1, 'triangle', 0.08); setTimeout(() => sfx.tone(990, 0.15, 'triangle', 0.08), 120);
+    if (!auto) showChoices();
+  }
+  // scelta del potere nel pannello unico: pulsanti grandi, tasti 1–3, frecce + Invio
+  function showChoices() {
+    PP.panel({
+      eyebrow: 'Level up', text: `Level ${level} · choose a power`, guard: 400,
+      buttons: choosing.map((u, i) => ({ num: i + 1, label: u.name, sub: u.desc, onClick: () => pick(u) })),
+    });
+    if (PP.panelPrimary) PP.panelPrimary.focus({ preventScroll: true });
   }
   function pick(u) {
     if (u.id === 'dmg') hero.dmg *= 1.3; if (u.id === 'rate') hero.rate *= 0.8; if (u.id === 'multi') hero.multi++;
     if (u.id === 'speed') hero.speed *= 1.12; if (u.id === 'orb') orbs++; if (u.id === 'pierce') hero.pierce++;
     if (u.id === 'heal') { hero.max++; hero.hp = hero.max; } if (u.id === 'magnet') hero.magnet *= 1.5;
     choosing = null; sfx.tone(880, 0.08, 'sine', 0.07);
+    if (!auto) PP.hidePanel();
   }
-  function end() {
-    over = true;
-    const sc = Math.floor(time), rec = sc > best; if (rec) store.set('best', sc);
-    sfx.lose();
-    PP.game.overDelay = 700;
-    PP.result({ title: 'You were overrun', score: fmt(time), label: 'survived', record: rec && best > 0, stats: [{ label: 'Kills', value: kills }, { label: 'Level', value: level }, { label: 'Best', value: fmt(Math.max(best, sc)) }] });
+  function end(won) {
+    over = true; releaseInput();
+    const sc = Math.floor(time), rec = sc > best; if (rec) store.set(bestKey(), sc);
+    if (won) { store.set('sprint-wins', store.get('sprint-wins', 0) + 1); sfx.win(); } else sfx.lose();
+    PP.game.overDelay = won ? 400 : 700;
+    const where = cfg.mode === 'sprint' ? 'in the 5-minute run' : 'on ' + LEVELS[cfg.level];
+    PP.over({
+      eyebrow: won ? 'You survived!' : 'Game over',
+      text: won ? 'Five minutes against the horde. The arena is yours.' : `You lasted ${fmt(time)} ${where}.`,
+      badge: rec && best > 0 && !won ? 'New best' : '',
+      stats: [{ label: 'Time', value: fmt(time) }, { label: 'Kills', value: kills }, { label: 'Level', value: level }],
+    });
   }
   const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
@@ -169,7 +225,7 @@
     const eyY = e.kind === 'slime' ? y + r * 0.05 : y - r * 0.1;
     disc(ctx, x - r * 0.3 + ex, eyY + ey, r * 0.2, '#ffffff'); disc(ctx, x + r * 0.3 + ex, eyY + ey, r * 0.2, '#ffffff');
     disc(ctx, x - r * 0.3 + ex * 1.8, eyY + ey * 1.8, r * 0.1, '#14141d'); disc(ctx, x + r * 0.3 + ex * 1.8, eyY + ey * 1.8, r * 0.1, '#14141d');
-    if (e.hp < e.max && e.kind === 'brute') { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(x - r, y - r * 1.6, r * 2, 4); ctx.fillStyle = C.heart; ctx.fillRect(x - r, y - r * 1.6, r * 2 * e.hp / e.max, 4); }
+    if (e.hp < e.max && e.kind === 'brute') { ctx.fillStyle = C.bar; ctx.fillRect(x - r, y - r * 1.6, r * 2, 4); ctx.fillStyle = C.heart; ctx.fillRect(x - r, y - r * 1.6, r * 2 * e.hp / e.max, 4); }
   }
   function heroSprite(ctx, x, y, s) {
     const bob = Math.sin(hero.step) * 1.5 * s;
@@ -214,77 +270,44 @@
     for (const b of bolts) disc(ctx, sxw(b.x), syw(b.y), 3.5 * geo.s, C.bolt);
     for (let k = 0; k < orbs; k++) {
       const a = time * 3 + k * Math.PI * 2 / orbs, x = sxw(hero.x + Math.cos(a) * 62), y = syw(hero.y + Math.sin(a) * 62);
-      disc(ctx, x, y, 8 * geo.s, C.orb); disc(ctx, x, y, 3.5 * geo.s, '#e6f9ff');
+      disc(ctx, x, y, 8 * geo.s, C.orb); disc(ctx, x, y, 3.5 * geo.s, C.orbCore);
     }
     PP.drawFx();
     hud(ctx, W, H);
-    if (touchUI && !choosing) {
+    if (touchUI && !choosing && PP.state === 'playing') {
       const r = 46, bx = stick.on ? stick.ox : 74, by = stick.on ? stick.oy : H - 74;
-      ctx.strokeStyle = 'rgba(242,242,247,.25)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.stroke();
-      disc(ctx, bx + (stick.on ? clamp(stick.dx, -r, r) : 0), by + (stick.on ? clamp(stick.dy, -r, r) : 0), 20, 'rgba(242,242,247,.35)');
+      ctx.strokeStyle = C.stick; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.stroke();
+      disc(ctx, bx + (stick.on ? clamp(stick.dx, -r, r) : 0), by + (stick.on ? clamp(stick.dy, -r, r) : 0), 20, C.knob);
     }
-    if (choosing) drawChoices(ctx, W, H);
   }
   function hud(ctx, W, H) {
     // riga 1: cuori a sinistra, tempo al centro (a destra ci sono pausa e audio)
     const sp = Math.min(24, (W / 2 - 60) / Math.max(1, hero.max));
     const hs = Math.min(1, sp / 22);
     for (let k = 0; k < hero.max; k++) heart(ctx, 24 + k * sp, 30, k < hero.hp, hs);
-    PP.text(fmt(time), W / 2, 30, 22, '#f2f2f7', 'center', 800);
+    if (cfg.mode === 'sprint') PP.text(fmt(Math.max(0, SPRINT - time)) + ' left', W / 2, 30, 20, C.text, 'center', 800);
+    else PP.text(fmt(time), W / 2, 30, 22, C.text, 'center', 800);
     // riga 2: barra del livello
     const bw = Math.min(W - 32, 440), bx = W / 2 - bw / 2, by = 62;
-    ctx.fillStyle = '#14141d'; ctx.beginPath(); ctx.roundRect(bx, by, bw, 20, 10); ctx.fill();
-    ctx.strokeStyle = '#252532'; ctx.lineWidth = 1; ctx.stroke();
-    PP.text(`Lv ${level}`, bx + 12, by + 10.5, 11, '#f2f2f7', 'left', 800);
+    ctx.fillStyle = C.panel; ctx.beginPath(); ctx.roundRect(bx, by, bw, 20, 10); ctx.fill();
+    ctx.strokeStyle = C.border; ctx.lineWidth = 1; ctx.stroke();
+    PP.text(`Lv ${level}`, bx + 12, by + 10.5, 11, C.text, 'left', 800);
     const fx = bx + 48, fw = bw - 51;
-    ctx.fillStyle = '#1c1c27'; ctx.beginPath(); ctx.roundRect(fx, by + 4, fw, 12, 6); ctx.fill();
+    ctx.fillStyle = C.track; ctx.beginPath(); ctx.roundRect(fx, by + 4, fw, 12, 6); ctx.fill();
     ctx.fillStyle = C.xp; ctx.beginPath(); ctx.roundRect(fx, by + 4, Math.max(12, fw * clamp(xp / need, 0, 1)), 12, 6); ctx.fill();
-    PP.text(`${kills} kills`, bx + bw - 4, by + 34, 12, '#a1a1b3', 'right', 700);
-  }
-  function drawChoices(ctx, W, H) {
-    ctx.fillStyle = 'rgba(10,10,15,.78)'; ctx.fillRect(0, 0, W, H);
-    const narrow = W < 640;
-    const cw = narrow ? Math.min(W - 32, 360) : Math.min(220, (W - 60) / 3);
-    const ch = narrow ? Math.min(84, (H - 200) / 3 - 10) : 150;
-    const total = narrow ? ch * 3 + 20 : ch;
-    const top = Math.max(110, (H - total) / 2 + 16);
-    PP.text('LEVEL UP', W / 2, top - 46, 11, '#8e8ea3', 'center', 700);
-    PP.text(`Level ${level} · choose a power`, W / 2, top - 24, narrow ? 19 : 22, '#f2f2f7', 'center', 800);
-    choiceBtns = choosing.map((u, i) => {
-      const x = narrow ? W / 2 - cw / 2 : W / 2 - (cw * 3 + 20) / 2 + i * (cw + 10);
-      const y = narrow ? top + i * (ch + 10) : top;
-      const sel = i === focusIdx;
-      ctx.fillStyle = sel ? '#1c1c27' : '#14141d'; ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 14); ctx.fill();
-      ctx.strokeStyle = sel ? '#7c5cfc' : '#252532'; ctx.lineWidth = sel ? 2 : 1; ctx.stroke();
-      if (narrow) {
-        disc(ctx, x + 30, y + ch / 2, 15, '#6a4af0'); PP.text(`${i + 1}`, x + 30, y + ch / 2 + 1, 14, '#ffffff', 'center', 800);
-        PP.text(u.name, x + 56, y + ch / 2 - 11, 16, '#f2f2f7', 'left', 800);
-        PP.text(u.desc, x + 56, y + ch / 2 + 12, 13, '#a1a1b3', 'left', 600);
-      } else {
-        disc(ctx, x + cw / 2, y + 34, 15, '#6a4af0'); PP.text(`${i + 1}`, x + cw / 2, y + 35, 14, '#ffffff', 'center', 800);
-        PP.text(u.name, x + cw / 2, y + 74, 16, '#f2f2f7', 'center', 800);
-        wrap(u.desc, cw - 24, 13).forEach((ln, k) => PP.text(ln, x + cw / 2, y + 100 + k * 17, 13, '#a1a1b3', 'center', 600));
-      }
-      return { x, y, w: cw, h: ch, u };
-    });
-  }
-  function wrap(str, maxW, size) {
-    const ctx = PP.ctx; ctx.font = `600 ${size}px ${PP.FONT}`;
-    const out = []; let line = '';
-    for (const w of str.split(' ')) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; }
-    if (line) out.push(line); return out;
+    PP.text(`${kills} ${kills === 1 ? 'kill' : 'kills'}`, bx + bw - 4, by + 34, 12, C.text2, 'right', 700);
   }
   function drawHero(ctx) { if (hero.inv > 0 && Math.sin(time * 40) > 0) return; heroSprite(ctx, sxw(hero.x), syw(hero.y), geo.s); }
   function heart(ctx, x, y, full, s = 1) {
-    ctx.fillStyle = full ? C.heart : 'rgba(242,242,247,.18)';
+    ctx.fillStyle = full ? C.heart : C.heartOff;
     ctx.beginPath(); ctx.moveTo(x, y + 7 * s); ctx.bezierCurveTo(x - 12 * s, y - 1 * s, x - 7 * s, y - 11 * s, x, y - 4 * s); ctx.bezierCurveTo(x + 7 * s, y - 11 * s, x + 12 * s, y - 1 * s, x, y + 7 * s); ctx.fill();
   }
 
   // ── INPUT ───────────────────────────────────────
-  let choiceBtns = [], touchUI = false, auto = false, focusIdx = 0;
+  let touchUI = false, auto = false;
   const stick = { on: false, dx: 0, dy: 0, id: null, ox: 0, oy: 0 };
   function pointerDown(p) {
-    if (choosing) { const b = choiceBtns.find(q => inRect(p, q)); if (b) pick(b.u); return; }
+    if (choosing) return;
     if (p.type === 'touch' || p.type === 'pen') touchUI = true;
     stick.on = true; stick.id = p.id; stick.ox = p.x; stick.oy = p.y; stick.dx = 0; stick.dy = 0;
     // tocco nella zona in basso a sinistra: lo stick resta fisso lì; altrove lo stick nasce sotto il dito
@@ -293,44 +316,48 @@
   function pointerMove(p) { if (stick.on && p.id === stick.id) { stick.dx = p.x - stick.ox; stick.dy = p.y - stick.oy; } }
   function pointerUp(p) { if (p.id === stick.id) releaseInput(); }
   function releaseInput() { stick.on = false; stick.dx = stick.dy = 0; stick.id = null; }
-  function keyDown(code) {
-    if (!choosing) return;
-    if (/^(Digit|Numpad)[1-3]$/.test(code)) return pick(choosing[+code.slice(-1) - 1]);
-    if (code === 'ArrowLeft' || code === 'ArrowUp' || code === 'KeyA' || code === 'KeyW') focusIdx = (focusIdx + 2) % 3;
-    if (code === 'ArrowRight' || code === 'ArrowDown' || code === 'KeyD' || code === 'KeyS') focusIdx = (focusIdx + 1) % 3;
-    if (code === 'Enter' || code === 'Space') pick(choosing[focusIdx]);
+  // tasti 1–3 mentre il pannello della scelta è aperto
+  function panelKey(code) {
+    if (!choosing || PP.state !== 'playing') return false;
+    if (/^(Digit|Numpad)[1-3]$/.test(code)) { PP.panelChoose(+code.slice(-1) - 1); return true; }
+    return false;
   }
 
   function demo(n) {
     start(); auto = true; layout();
     if (n === 1) { orbs = 1; hero.multi = 2; }
     if (n === 2) { orbs = 3; hero.multi = 3; hero.dmg = 25; }
-    for (let k = 0; k < [0, 1500, 3600, 300][n]; k++) update(1 / 60);
-    if (n === 3) { level = 2; choosing = PP.shuffle(UPS.slice()).slice(0, 3); focusIdx = 0; }
+    hero.magnet = 170;
+    for (let k = 0; k < [0, 1500, 4800, 300][n]; k++) update(1 / 60);
+    if (n === 3) { auto = false; level = 2; xp = need; levelUp(); }
     PP.clearFx();
   }
   const _start = start;
 
-  function icon(c, S) {
-    c.fillStyle = C.ground; c.fillRect(0, 0, S, S);
-    c.fillStyle = C.tile; c.fillRect(0, S * 0.33, S, Math.max(1, S / 140)); c.fillRect(S * 0.66, 0, Math.max(1, S / 140), S);
-    const saved = { geo, cam, time, hero };
-    geo = { W: S, H: S, s: S / 140 }; cam = { x: 0, y: 0 }; time = 1;
-    hero = { face: 1, step: 0, inv: 0, x: 0, y: 0 };
-    const es = [{ kind: 'slime', x: -40, y: -35, r: 14, col: C.slime, ph: 0, hit: 0, hp: 1, max: 1 }, { kind: 'brute', x: 42, y: -24, r: 18, col: C.brute, ph: 1, hit: 0, hp: 1, max: 1 }, { kind: 'bat', x: -34, y: 40, r: 10, col: C.bat, ph: 2, hit: 0, hp: 1, max: 1 }];
-    for (const e of es) creature(c, e);
-    heroSprite(c, S / 2, S / 2, S / 110);
-    disc(c, S * 0.72, S * 0.36, S * 0.03, C.bolt);
-    ({ geo, cam, time, hero } = saved);
+  // schermata iniziale: livello, record e pulsanti dei due modi
+  const segBtns = Array.from(document.querySelectorAll('.seg-btn'));
+  cfg.level = clamp(store.get('level', 1), 0, 2);
+  function paintMenu() {
+    segBtns.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.level) === cfg.level)));
+    const b = store.get('best-' + cfg.level, 0), w = store.get('sprint-wins', 0);
+    const parts = [];
+    if (b) parts.push(`Best on ${LEVELS[cfg.level]}: ${fmt(b)}`);
+    const sb = store.get('sprint-best', 0);
+    if (w) parts.push(`5-minute runs won: ${w}`); else if (sb) parts.push(`Best 5-minute run: ${fmt(sb)}`);
+    document.getElementById('record').textContent = parts.join(' · ');
   }
+  function press(btn, fn) { btn.addEventListener('click', e => { e.stopPropagation(); sfx.click(); btn.blur(); fn(); }); }
+  segBtns.forEach(b => press(b, () => { cfg.level = Number(b.dataset.level); store.set('level', cfg.level); paintMenu(); }));
+  press(document.getElementById('btn-endless'), () => { auto = false; PP.start({ mode: 'endless', level: cfg.level }); });
+  press(document.getElementById('btn-sprint'), () => { auto = false; PP.start({ mode: 'sprint', level: cfg.level }); });
 
   PP.run({
     id: GAME_ID,
     title: 'Arena Survivor',
-    intro: 'Hordes of monsters close in from every side. Your hero fires on their own — you just move.\nCollect gems, level up and pick a new power each time.',
-    stats: () => [{ label: 'Best time', value: fmt(store.get('best', 0)), hi: true }, { label: 'Games', value: store.get('played', 0) }],
-    playLabel: 'Survive',
-    pauseText: () => `${fmt(time)} · level ${level} · ${kills} kills`,
+    pauseText: () => `${cfg.mode === 'sprint' ? fmt(Math.max(0, SPRINT - time)) + ' left' : fmt(time)} · level ${level} · ${kills} ${kills === 1 ? 'kill' : 'kills'}`,
+    onMenu() { auto = false; releaseInput(); paintMenu(); },
+    onPause() { releaseInput(); },
+    onResume() { if (choosing) showChoices(); },
     init() {
       touchUI = 'ontouchstart' in window && matchMedia('(pointer: coarse)').matches;
       // un dito o un tasto rilasciato fuori dal gioco (menu, cambio scheda) non deve lasciare l'eroe in moto
@@ -340,6 +367,6 @@
       window.addEventListener('blur', clear);
       document.addEventListener('visibilitychange', clear);
     },
-    start() { auto = false; _start(); }, update, draw, pointerDown, pointerMove, pointerUp, keyDown, demo, icon,
+    start(opts) { auto = false; _start(opts); }, update, draw, pointerDown, pointerMove, pointerUp, panelKey, demo,
   });
 })();
