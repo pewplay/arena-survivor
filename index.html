@@ -3,34 +3,74 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0f">
   <title>Arena Survivor</title>
+  <script src="ui/pewplay-theme.js"></script>
+  <link rel="stylesheet" href="ui/pewplay-ui.css">
   <link rel="stylesheet" href="style.css">
-  <style>:root { --bg: #10140e; --accent: #ffcf4a; }</style>
 </head>
 <body>
-  <main id="game-container">
+  <main id="app">
     <canvas id="game" aria-label="Arena Survivor game area"></canvas>
 
     <div class="topbar">
-      <button id="pause-btn" class="icon-btn" type="button" aria-label="Pause"></button>
-      <button id="mute-btn" class="icon-btn" type="button" aria-label="Mute"></button>
+      <button id="btn-pause" class="pp-iconbtn" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>
+      </button>
+      <button id="btn-sound" class="pp-iconbtn" type="button" aria-label="Sound on" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
     </div>
 
-    <!-- Menu / pausa / fine partita -->
-    <div id="overlay" class="overlay">
-      <div class="overlay-content">
-        <h1 id="overlay-title"></h1>
-        <p id="overlay-text"></p>
-        <div id="overlay-choices"></div>
-        <div id="overlay-buttons"></div>
+    <section id="start" class="pp-start" aria-labelledby="start-title">
+      <div class="pp-start-inner">
+        <header class="pp-start-head">
+          <svg class="pp-icon" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="14" fill="#e7e2d6"/><rect x="0" y="17" width="52" height="1" fill="#d3cbb9"/><rect x="34" y="0" width="1" height="52" fill="#d3cbb9"/><path d="M5 42a7 6 0 0 1 14 0v3H5z" fill="#4fa52a"/><circle cx="10" cy="41" r="1.4" fill="#fff"/><circle cx="14" cy="41" r="1.4" fill="#fff"/><path d="M22 27h8l5 17H17z" fill="#5f74d6"/><circle cx="26" cy="22" r="7" fill="#ff8a3d"/><circle cx="28" cy="23" r="4.2" fill="#f5cfae"/><circle cx="29.6" cy="22.4" r="1.1" fill="#161622"/><path d="M35 41l4-20" stroke="#9a6a3a" stroke-width="2.4" stroke-linecap="round"/><circle cx="39.4" cy="18.8" r="3" fill="#e89a00"/><path d="M44 8l3 4-3 4-3-4z" fill="#1b9bd1"/></svg>
+          <div>
+            <h1 id="start-title" class="pp-start-title">Arena Survivor</h1>
+            <p class="pp-start-lead">Monsters close in from every side. Your mage shoots by themselves: you move, grab gems and pick new powers.</p>
+          </div>
+        </header>
+        <div class="pp-modes">
+          <article class="pp-mode">
+            <svg class="pp-mode-art" viewBox="0 0 160 90" aria-hidden="true"><rect x=".5" y=".5" width="159" height="89" rx="12" fill="#e7e2d6" stroke="#d3cbb9"/><path d="M40 1v88M80 1v88M120 1v88M1 30h158M1 60h158" stroke="#d9d2c2"/><path d="M71 47h8l5 16H66z" fill="#5f74d6"/><circle cx="75" cy="42" r="6.5" fill="#ff8a3d"/><circle cx="77" cy="43" r="3.8" fill="#f5cfae"/><path d="M84 60l4-18" stroke="#9a6a3a" stroke-width="2.2" stroke-linecap="round"/><circle cx="88.3" cy="40" r="2.6" fill="#e89a00"/><circle cx="104" cy="35" r="2.4" fill="#e89a00"/><circle cx="118" cy="29" r="2.4" fill="#e89a00"/><path d="M22 70a8 7 0 0 1 16 0v4H22z" fill="#4fa52a"/><path d="M122 66a9 8 0 0 1 18 0v5h-18z" fill="#4fa52a"/><rect x="124" y="14" width="20" height="18" rx="5" fill="#e2603a"/><path d="M127 15l-3-6 6 4zM141 15l3-6-6 4z" fill="#6b5440"/><path d="M30 22l-9-5 4 7-4 2 6 0zM30 22l9-5-4 7 4 2-6 0z" fill="#8b62d9"/><circle cx="30" cy="23" r="4" fill="#8b62d9"/><path d="M52 66l3 4-3 4-3-4z" fill="#1b9bd1"/><path d="M100 72l3 4-3 4-3-4z" fill="#1b9bd1"/></svg>
+            <h2 class="pp-mode-title">Endless</h2>
+            <p class="pp-mode-text">Last as long as you can while the horde grows.</p>
+            <div class="pp-seg" role="group" aria-label="Difficulty">
+              <button class="seg-btn" type="button" data-level="0">Easy</button>
+              <button class="seg-btn" type="button" data-level="1">Normal</button>
+              <button class="seg-btn" type="button" data-level="2">Hard</button>
+            </div>
+            <button id="btn-endless" class="pp-btn primary" type="button">Play</button>
+          </article>
+          <article class="pp-mode">
+            <svg class="pp-mode-art" viewBox="0 0 160 90" aria-hidden="true"><rect x=".5" y=".5" width="159" height="89" rx="12" fill="#e7e2d6" stroke="#d3cbb9"/><path d="M40 1v88M80 1v88M120 1v88M1 30h158M1 60h158" stroke="#d9d2c2"/><path d="M71 52h8l5 16H66z" fill="#5f74d6"/><circle cx="75" cy="47" r="6.5" fill="#ff8a3d"/><circle cx="77" cy="48" r="3.8" fill="#f5cfae"/><path d="M84 65l4-18" stroke="#9a6a3a" stroke-width="2.2" stroke-linecap="round"/><circle cx="88.3" cy="45" r="2.6" fill="#e89a00"/><path d="M14 74a8 7 0 0 1 16 0v4H14z" fill="#4fa52a"/><path d="M40 80a8 7 0 0 1 16 0v4H40z" fill="#4fa52a"/><path d="M128 76a8 7 0 0 1 16 0v4h-16z" fill="#4fa52a"/><rect x="118" y="44" width="20" height="18" rx="5" fill="#e2603a"/><path d="M121 45l-3-6 6 4zM135 45l3-6-6 4z" fill="#6b5440"/><path d="M28 46l-9-5 4 7-4 2 6 0zM28 46l9-5-4 7 4 2-6 0z" fill="#8b62d9"/><circle cx="28" cy="47" r="4" fill="#8b62d9"/><rect x="56" y="9" width="48" height="22" rx="11" fill="#161622"/><text x="80" y="24.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="800" fill="#fff">5:00</text></svg>
+            <h2 class="pp-mode-title">5-minute run</h2>
+            <p class="pp-mode-text">A faster horde. Survive five minutes to win.</p>
+            <button id="btn-sprint" class="pp-btn primary" type="button">Play</button>
+          </article>
+        </div>
+        <p id="record" class="pp-start-foot"></p>
+      </div>
+    </section>
+
+    <div id="overlay" class="pp-overlay hidden">
+      <div class="pp-panel" role="dialog" aria-labelledby="ov-name">
+        <div class="pp-head">
+          <svg class="pp-icon" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="14" fill="#e7e2d6"/><rect x="0" y="17" width="52" height="1" fill="#d3cbb9"/><rect x="34" y="0" width="1" height="52" fill="#d3cbb9"/><path d="M5 42a7 6 0 0 1 14 0v3H5z" fill="#4fa52a"/><circle cx="10" cy="41" r="1.4" fill="#fff"/><circle cx="14" cy="41" r="1.4" fill="#fff"/><path d="M22 27h8l5 17H17z" fill="#5f74d6"/><circle cx="26" cy="22" r="7" fill="#ff8a3d"/><circle cx="28" cy="23" r="4.2" fill="#f5cfae"/><circle cx="29.6" cy="22.4" r="1.1" fill="#161622"/><path d="M35 41l4-20" stroke="#9a6a3a" stroke-width="2.4" stroke-linecap="round"/><circle cx="39.4" cy="18.8" r="3" fill="#e89a00"/><path d="M44 8l3 4-3 4-3-4z" fill="#1b9bd1"/></svg>
+          <div id="ov-title" class="pp-eyebrow"></div>
+          <h1 id="ov-name" class="pp-title">Arena Survivor</h1>
+        </div>
+        <div id="ov-badge" class="pp-badge hidden">New best</div>
+        <p id="ov-text" class="pp-text"></p>
+        <div id="ov-stats" class="pp-stats"></div>
+        <div id="actions" class="pp-actions"></div>
       </div>
     </div>
   </main>
 
   <!-- Percorsi SEMPRE relativi: il gioco viene pubblicato in /<nome-repo>/play/ -->
-  <script>window.PP_INFO = {"howToPlay": "Move with WASD or the arrow keys, or drag anywhere on a touch screen to steer. Your hero fires automatically at the nearest monster. Pick up gems to fill the level bar, then choose one of three powers. Avoid touching monsters: each touch costs a heart.", "controls": [{"input": "WASD / Arrow keys", "action": "Move"}, {"input": "Drag / touch stick", "action": "Move on touch screens"}, {"input": "Click / 1 – 3", "action": "Choose a power"}, {"input": "Esc / P", "action": "Pause"}], "tips": ["Move in wide circles so the horde follows you in a line.", "Split shot and piercing bolts together clear crowds fast.", "Grab the magnet early: gems left behind are wasted levels.", "Brutes are slow but hit hard: never let them corner you."]};</script>
   <script src="kit.js"></script>
-  <script src="art.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
