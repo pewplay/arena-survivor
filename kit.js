@@ -336,6 +336,31 @@
   });
   for (const b of [btnSound, btnPause]) b.addEventListener('pointerdown', e => e.stopPropagation());
 
+  // ── FULLSCREEN: pulsante rosso dentro il gioco, anche in menu ──
+  // Safari iPhone non ha il fullscreen degli elementi: pulsante nascosto.
+  // Se la richiesta viene rifiutata (iframe senza allowfullscreen) si nasconde.
+  const btnFs = $('btn-fullscreen');
+  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  if (btnFs) {
+    const root = document.documentElement;
+    const fsOk = !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) &&
+                    (root.requestFullscreen || root.webkitRequestFullscreen));
+    if (!fsOk) btnFs.classList.add('hidden');
+    const syncFs = () => btnFs.setAttribute('aria-label', fsElement() ? 'Exit fullscreen' : 'Enter fullscreen');
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
+    btnFs.addEventListener('pointerdown', e => e.stopPropagation());
+    btnFs.addEventListener('click', e => {
+      e.stopPropagation(); btnFs.blur(); ensureAudio();
+      let pr = null;
+      try {
+        if (fsElement()) pr = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen();
+        else pr = root.requestFullscreen ? root.requestFullscreen() : root.webkitRequestFullscreen();
+      } catch (err) { btnFs.classList.add('hidden'); }
+      if (pr && pr.catch) pr.catch(() => btnFs.classList.add('hidden'));
+    });
+  }
+
   // ── INPUT ─────────────────────────────────────────
   PP.keys = {};
   function local(e) {
@@ -361,6 +386,7 @@
     PP.keys[e.code] = true;
     const onButton = e.target && e.target.tagName === 'BUTTON';
     if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
+      if (e.code === 'Escape' && (document.fullscreenElement || document.webkitFullscreenElement)) return; // Esc esce dal fullscreen, niente pausa
       e.preventDefault();
       if (PP.state === 'playing') PP.pause();
       else if (PP.state === 'paused') PP.resume();

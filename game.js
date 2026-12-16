@@ -1,7 +1,7 @@
 // ================================================================
 //  ARENA SURVIVOR — PewPlay
 //  @bg #0a0a0f
-//  @accent #7c5cfc
+//  @accent #ff8a3d
 //  Sopravvivi alle orde: il tuo eroe spara da solo al nemico più
 //  vicino, tu pensi a muoverti. Raccogli gemme, sali di livello e
 //  scegli un potenziamento ogni volta.
@@ -76,7 +76,7 @@
     hero = { x: 0, y: 0, hp: D.hearts, max: D.hearts, speed: 150, dmg: 10, rate: 0.55, cd: 0, multi: 1, pierce: 0, magnet: 60, inv: 0, face: 1, step: 0 };
     enemies = []; bolts = []; gems = []; orbs = 0; time = 0; kills = 0; spawnT = 0; level = 1; xp = 0; need = 5; over = false; choosing = null;
     cam = { x: 0, y: 0 }; best = store.get(bestKey(), 0);
-    const r = rng(4); props = Array.from({ length: 80 }, () => ({ x: (r() - 0.5) * 3000, y: (r() - 0.5) * 3000, k: Math.floor(r() * 3), s: 0.7 + r() * 0.6 }));
+    const r = rng(4); props = Array.from({ length: 220 }, () => ({ x: (r() - 0.5) * 1600, y: (r() - 0.5) * 1600, k: Math.floor(r() * 3), s: 0.7 + r() * 0.6 }));
   }
   function start(opts) {
     if (opts) { cfg = Object.assign({}, cfg, opts); store.set('level', cfg.level); }
@@ -197,7 +197,7 @@
   // margini dal bordo dello schermo: la barra in alto (cuori, tempo; pausa/audio a destra) sta a 24 px dai lati
   // e 16 px dall'alto, lontana dagli angoli arrotondati; la levetta resta a 24 px dai lati e 26 dal fondo e
   // non nasce mai negli angoli né sotto la barra in alto. In più la zona sicura del telefono.
-  const HEAD_X = 24, HEAD_Y = 16, BTN_W = 96, BTN_H = 44, CTRL_SIDE = 24, CTRL_BOTTOM = 26, STICK_R = 46, KNOB_R = 20;
+  const HEAD_X = 24, HEAD_Y = 16, BTN_W = 96, BTN_H = 44, CTRL_SIDE = 30, CTRL_BOTTOM = 44, STICK_R = 40, KNOB_R = 17;
   let SAFE = { t: 0, r: 0, b: 0, l: 0 }, safeKey = '';
   function readSafe() {
     const k = PP.W + 'x' + PP.H;
@@ -210,7 +210,7 @@
     SAFE = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
     d.remove();
   }
-  const hudBottom = () => SAFE.t + HEAD_Y + BTN_H + 8 + 20 + 26;    // barra in alto + barra del livello + uccisioni
+  const hudBottom = () => SAFE.t + (PP.W <= 640 ? 150 : 104);    // pannelli HUD in alto (in verticale il punteggio sta sotto)
   // centro della levetta: dentro i margini, mai negli angoli né sopra la barra in alto
   function stickHome() { return { x: SAFE.l + CTRL_SIDE + STICK_R, y: PP.H - SAFE.b - CTRL_BOTTOM - STICK_R }; }
   function clampStick(x, y) {
@@ -270,12 +270,20 @@
   function ground(ctx, W, H) {
     ctx.fillStyle = C.ground; ctx.fillRect(0, 0, W, H);
     // lastre di pietra: righe sottili che scorrono con la camera
-    const T = 120, x0 = Math.floor((cam.x - W / 2 / geo.s) / T) * T, y0 = Math.floor((cam.y - H / 2 / geo.s) / T) * T;
+    const T = 80, x0 = Math.floor((cam.x - W / 2 / geo.s) / T) * T, y0 = Math.floor((cam.y - H / 2 / geo.s) / T) * T;
+    // lastre alternate, come un pavimento d'arena
+    ctx.globalAlpha = 0.38; ctx.fillStyle = C.tile;
+    for (let wx = x0; sxw(wx) < W; wx += T) for (let wy = y0; syw(wy) < H; wy += T)
+      if (((wx / T + wy / T) % 2 + 2) % 2 === 0) ctx.fillRect(sxw(wx), syw(wy), T * geo.s + 1, T * geo.s + 1);
+    ctx.globalAlpha = 1;
     ctx.fillStyle = C.tile;
     for (let wx = x0; sxw(wx) < W; wx += T) ctx.fillRect(Math.round(sxw(wx)), 0, 1, H);
     for (let wy = y0; syw(wy) < H; wy += T) ctx.fillRect(0, Math.round(syw(wy)), W, 1);
     for (const p of props) {
-      const x = sxw(p.x), y = syw(p.y); if (x < -60 || y < -60 || x > W + 60 || y > H + 60) continue;
+      // decorazioni ripetute ogni 1600 unità: l'arena non resta mai vuota, ovunque vada il mago
+      const wx = cam.x + (((p.x - cam.x + 800) % 1600) + 1600) % 1600 - 800;
+      const wy = cam.y + (((p.y - cam.y + 800) % 1600) + 1600) % 1600 - 800;
+      const x = sxw(wx), y = syw(wy); if (x < -60 || y < -60 || x > W + 60 || y > H + 60) continue;
       const s = p.s * geo.s;
       if (p.k === 0) { ctx.fillStyle = C.rock; ctx.beginPath(); ctx.ellipse(x, y, 16 * s, 11 * s, 0, 0, Math.PI * 2); ctx.fill(); }
       if (p.k === 1) { ctx.fillStyle = C.tuft; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(x + (k - 1) * 6 * s - 3 * s, y); ctx.lineTo(x + (k - 1) * 8 * s, y - (8 + (k % 2) * 5) * s); ctx.lineTo(x + (k - 1) * 6 * s + 3 * s, y); ctx.closePath(); ctx.fill(); } }
@@ -286,55 +294,63 @@
     if (!props) prep();
     layout();
     ground(ctx, W, H);
-    for (const g of gems) gemShape(ctx, sxw(g.x), syw(g.y), (g.v > 1 ? 7 : 5) * geo.s, g.v > 1 ? C.gemBig : C.gem);
+    for (const g of gems) gemShape(ctx, sxw(g.x), syw(g.y), (g.v > 1 ? 7 : 5) * geo.s * (1 + Math.sin(time * 5 + g.x) * 0.12), g.v > 1 ? C.gemBig : C.gem);
     const list = enemies.slice().sort((a, b) => a.y - b.y);
     let heroDrawn = false;
     for (const e of list) { if (!heroDrawn && e.y > hero.y) { drawHero(ctx); heroDrawn = true; } creature(ctx, e); }
     if (!heroDrawn) drawHero(ctx);
-    for (const b of bolts) disc(ctx, sxw(b.x), syw(b.y), 3.5 * geo.s, C.bolt);
+    for (const b of bolts) { ctx.globalAlpha = 0.3; disc(ctx, sxw(b.x), syw(b.y), 8 * geo.s, C.bolt); ctx.globalAlpha = 1; disc(ctx, sxw(b.x), syw(b.y), 3.5 * geo.s, C.bolt); }
     for (let k = 0; k < orbs; k++) {
       const a = time * 3 + k * Math.PI * 2 / orbs, x = sxw(hero.x + Math.cos(a) * 62), y = syw(hero.y + Math.sin(a) * 62);
       disc(ctx, x, y, 8 * geo.s, C.orb); disc(ctx, x, y, 3.5 * geo.s, C.orbCore);
     }
     PP.drawFx();
-    hud(ctx, W, H);
+    // luce calda attorno al mago e bordi appena scuriti: l'arena si legge tutta
+    const hx = sxw(hero.x), hy = syw(hero.y), R = Math.max(W, H) * 0.72;
+    const vg = ctx.createRadialGradient(hx, hy, R * 0.25, hx, hy, R);
+    vg.addColorStop(0, 'rgba(255,190,90,0.07)'); vg.addColorStop(0.65, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.20)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    syncHud();
     if (touchUI && !choosing && PP.state === 'playing') {
       const r = STICK_R, home = stickHome(), bx = stick.on ? stick.ox : home.x, by = stick.on ? stick.oy : home.y;
+      // poco invasivo a riposo (piccolo e semitrasparente), chiaro mentre si trascina
+      ctx.globalAlpha = stick.on ? 0.9 : 0.26;
+      disc(ctx, bx, by, r, C.bar);
       ctx.strokeStyle = C.stick; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.stroke();
-      // il pomello resta dentro il cerchio (così non esce dai margini)
       const m = Math.hypot(stick.dx, stick.dy), lim = r - KNOB_R, f = stick.on && m > lim ? lim / m : 1;
-      disc(ctx, bx + (stick.on ? stick.dx * f : 0), by + (stick.on ? stick.dy * f : 0), KNOB_R, C.knob);
+      ctx.globalAlpha = stick.on ? 0.95 : 0.42;
+      disc(ctx, bx + (stick.on ? stick.dx * f : 0), by + (stick.on ? stick.dy * f : 0), KNOB_R, C.hood);
+      ctx.globalAlpha = 1;
     }
   }
-  function hud(ctx, W, H) {
-    readSafe();
-    // riga 1 (all'altezza di pausa/audio): cuori a sinistra, tempo al centro; accorciata se non ci sta
-    const hx = SAFE.l + HEAD_X, cy = SAFE.t + HEAD_Y + BTN_H / 2, btnL = W - SAFE.r - HEAD_X - BTN_W - 10;
-    let tt = cfg.mode === 'sprint' ? fmt(Math.max(0, SPRINT - time)) + ' left' : fmt(time);
-    const tsz = cfg.mode === 'sprint' ? 20 : 22;
-    ctx.font = `800 ${tsz}px ${PP.FONT}`;
-    if (W / 2 + ctx.measureText(tt).width / 2 > btnL) tt = fmt(cfg.mode === 'sprint' ? Math.max(0, SPRINT - time) : time);
-    const tw = ctx.measureText(tt).width;
-    const sp = Math.min(24, (W / 2 - tw / 2 - 10 - hx - 12) / Math.max(1, hero.max));
-    const hs = Math.min(1, sp / 22);
-    for (let k = 0; k < hero.max; k++) heart(ctx, hx + 12 * hs + k * sp, cy, k < hero.hp, hs);
-    PP.text(tt, W / 2, cy, tsz, C.text, 'center', 800);
-    // riga 2: barra del livello
-    const room = W - SAFE.l - SAFE.r - HEAD_X * 2;
-    const bw = Math.min(room, 440), bx = SAFE.l + HEAD_X + (room - bw) / 2, by = SAFE.t + HEAD_Y + BTN_H + 8;
-    ctx.fillStyle = C.panel; ctx.beginPath(); ctx.roundRect(bx, by, bw, 20, 10); ctx.fill();
-    ctx.strokeStyle = C.border; ctx.lineWidth = 1; ctx.stroke();
-    PP.text(`Lv ${level}`, bx + 12, by + 10.5, 11, C.text, 'left', 800);
-    const fx = bx + 48, fw = bw - 51;
-    ctx.fillStyle = C.track; ctx.beginPath(); ctx.roundRect(fx, by + 4, fw, 12, 6); ctx.fill();
-    ctx.fillStyle = C.xp; ctx.beginPath(); ctx.roundRect(fx, by + 4, Math.max(12, fw * clamp(xp / need, 0, 1)), 12, 6); ctx.fill();
-    PP.text(`${kills} ${kills === 1 ? 'kill' : 'kills'}`, bx + bw - 4, by + 34, 12, C.text2, 'right', 700);
+  // HUD in pagina (come Beach Volley): modalità e cuori in alto a sinistra,
+  // tempo e uccisioni grandi in alto al centro, barra gemme sotto.
+  const hudMode = document.getElementById('hud-mode'), hudName = document.getElementById('hud-mode-name'),
+        hudHearts = document.getElementById('hud-hearts'), sb = document.getElementById('scoreboard'),
+        sbTime = document.getElementById('sb-time'), sbTimeLab = document.getElementById('sb-time-lab'),
+        sbKills = document.getElementById('sb-kills'), sbLevel = document.getElementById('sb-level'),
+        xpFill = document.getElementById('xp-fill');
+  let hudCache = '';
+  function syncHud() {
+    const show = PP.state !== 'menu';
+    hudMode.classList.toggle('hidden', !show);
+    sb.classList.toggle('hidden', !show);
+    if (!show || !hero) return;
+    const t = cfg.mode === 'sprint' ? fmt(Math.max(0, SPRINT - time)) : fmt(time);
+    const key = [cfg.mode, cfg.level, hero.hp, hero.max, t, kills, level, xp, need].join('|');
+    if (key === hudCache) return;
+    hudCache = key;
+    hudName.textContent = cfg.mode === 'sprint' ? '5-minute run' : `Endless · ${LEVELS[cfg.level]}`;
+    let hearts = '';
+    for (let k = 0; k < hero.max; k++) hearts += k < hero.hp ? '♥' : '<span class="off">♥</span>';
+    hudHearts.innerHTML = hearts;
+    sbTimeLab.textContent = cfg.mode === 'sprint' ? 'Time left' : 'Time';
+    sbTime.textContent = t;
+    sbKills.textContent = kills;
+    sbLevel.textContent = level;
+    xpFill.style.width = Math.round(clamp(xp / need, 0, 1) * 100) + '%';
   }
   function drawHero(ctx) { if (hero.inv > 0 && Math.sin(time * 40) > 0) return; heroSprite(ctx, sxw(hero.x), syw(hero.y), geo.s); }
-  function heart(ctx, x, y, full, s = 1) {
-    ctx.fillStyle = full ? C.heart : C.heartOff;
-    ctx.beginPath(); ctx.moveTo(x, y + 7 * s); ctx.bezierCurveTo(x - 12 * s, y - 1 * s, x - 7 * s, y - 11 * s, x, y - 4 * s); ctx.bezierCurveTo(x + 7 * s, y - 11 * s, x + 12 * s, y - 1 * s, x, y + 7 * s); ctx.fill();
-  }
 
   // ── INPUT ───────────────────────────────────────
   let touchUI = false, auto = false;
